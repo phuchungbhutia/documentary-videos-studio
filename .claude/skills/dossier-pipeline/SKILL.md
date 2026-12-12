@@ -70,4 +70,9 @@ Normalize/check loudness: target `-16..-18 LUFS`, true peak `< -1 dBTP` (apply E
 `cd $E && bash ../tools/render_long.sh <Comp> ../../99-exports/<slug>.mp4 public/<slug>/mix.wav 60` (run in background; resumable). Then:
 - Contact sheet every 2 s (`python3 00-setup/tools/contact_sheets.py 99-exports/<slug>.mp4 <qa_dir> --fps 0.5`) and inspect every sheet; fix and re-render affected chunks if any empty desk > 0.5 s, overlap, or clipped label appears.
 - Verify `ffprobe` duration (`voice + 1.0 s`) and loudness; copy `voiceover-trimmed.mp3` to `99-exports/<slug>-voiceover-trimmed.mp3`; write `99-exports/<slug>-credits.txt` (photo/TTS sources + `"Historical borders: historical-basemaps by A. Ourednik"`).
-- Update `STATUS.md` and `02-videos/_ledger.md`, deliver files, and ask once if any time-stamped revisions are needed.
+- Write `99-exports/<slug>-publish.md` with YouTube/social publish metadata derived from `research.md`, `script.md`, `timeline.json`, and `assets.md`:
+  - **Title** (primary <= 70 chars + 2 alternate hook options)
+  - **Short Description** (1-2 hook sentences for social/preview)
+  - **Full Description** (hook + concise synopsis + `mm:ss` chapter timestamps from `timeline.json` + Credits + Sources from `research.md` + hashtags)
+  - **Tags** (comma-separated YouTube tags, <= 500 chars) and **Hashtags** (3-5)
+- Update `STATUS.md` and `02-videos/_ledger.md`, deliver all files (including the publish metadata), and ask once if any time-stamped revisions are needed.
