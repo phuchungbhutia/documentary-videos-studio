@@ -1,8 +1,14 @@
 {
   "name": "documentary-videos-studio-by-ranasvfx",
-  "private": true,
   "version": "1.0.0",
+  "description": "Remotion engine for Documentary Videos studio by RANAsVFX: archival-desk documentary compositions (SelfTest + per-video compositions under src/videos/).",
+  "license": "MIT",
+  "private": true,
   "author": "RANAsVFX",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/phuchungbhutia/documentary-videos-studio.git"
+  },
   "scripts": { "check": "tsc -p ." },
   "dependencies": {
     "remotion": "4.0.250",

@@ -1,6 +1,5 @@
-# Dependencies & Remotion browser
+# Dependencies & Remotion browser (lockfile is committed for reproducible npm ci)
 00-setup/engine/node_modules/
-00-setup/engine/package-lock.json
 
 # Generated runtime artifacts (created by setup.sh & video builds)
 00-setup/SETUP-OK
@@ -18,8 +17,12 @@ ENV-REPORT.md
 00-setup/engine/src/videos/*
 !00-setup/engine/src/videos/.keep
 
-# OS / Python cache
+# OS / Python cache / secrets & logs
 .DS_Store
 Thumbs.db
 __pycache__/
 *.pyc
+*.log
+.env
+.env.*
+!.env.example
