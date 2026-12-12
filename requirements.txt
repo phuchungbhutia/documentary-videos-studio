@@ -1,0 +1,6 @@
+# Python dependencies for 00-setup/tools (see setup.sh - it installs these automatically).
+# pocketsphinx is only required by tools/voice/align.py; setup.sh degrades to the
+# silence-map alignment fallback if it cannot be installed.
+numpy>=1.26
+Pillow>=10.0
+pocketsphinx>=5.0

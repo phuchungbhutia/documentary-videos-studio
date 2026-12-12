@@ -12,7 +12,7 @@ for c in node npm python3 ffmpeg ffprobe; do need $c && echo "ok $c" || { echo "
 NODEV=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0); [ "$NODEV" -ge 18 ] || { echo "Node >= 18 required (found $NODEV)"; fail=1; }
 say "2/7 python libs (numpy, pillow, pocketsphinx aligner)"
 PIPF=""; python3 -m pip install -q --help 2>/dev/null | grep -q break-system-packages && PIPF="--break-system-packages"
-python3 -c "import numpy, PIL" 2>/dev/null || python3 -m pip install -q $PIPF numpy pillow
+python3 -c "import numpy, PIL" 2>/dev/null || python3 -m pip install -q $PIPF -r "$ROOT/requirements.txt" || python3 -m pip install -q $PIPF numpy pillow
 python3 -c "import pocketsphinx" 2>/dev/null || python3 -m pip install -q $PIPF pocketsphinx || echo "WARN pocketsphinx failed -> alignment fallback (silence-map) will be used"
 python3 -c "import numpy, PIL; print('ok numpy/pillow')" || fail=1
 say "3/7 engine (Remotion, pinned versions)"
