@@ -1,0 +1,44 @@
+name: Render smoke
+
+# On-demand only: downloads the Remotion headless browser and renders one
+# SelfTest still on Linux (the platform setup.sh targets), proving the
+# engine renders from a fresh clone. The JPEG is uploaded as an artifact.
+on:
+  workflow_dispatch:
+
+jobs:
+  still:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: 00-setup/engine/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # pocketsphinx is only needed for voice alignment, not for still QA
+      - name: Python deps for texture/SFX generation
+        run: python -m pip install numpy Pillow
+      - name: Engine install (npm ci)
+        working-directory: 00-setup/engine
+        run: npm ci
+      - name: Generate textures + SFX (procedural, no downloads)
+        run: |
+          python3 00-setup/tools/make_textures.py 00-setup/engine/public --seed 3
+          python3 00-setup/tools/make_sfx_dossier.py 00-setup/engine/public/sfx
+      - name: Render SelfTest still (frame 90)
+        working-directory: 00-setup/engine
+        run: npx remotion still SelfTest ../../99-exports/selftest.jpg --frame=90 --log=error
+      - name: Verify still dimensions (1920x1080)
+        run: python3 -c "from PIL import Image; im = Image.open('99-exports/selftest.jpg'); print(im.size); assert im.size == (1920, 1080), im.size"
+      - name: Upload still artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-still
+          path: 99-exports/selftest.jpg
+          retention-days: 14
+          if-no-files-found: warn
