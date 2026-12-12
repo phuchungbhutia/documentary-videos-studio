@@ -1,0 +1,25 @@
+# Dependencies & Remotion browser
+00-setup/engine/node_modules/
+00-setup/engine/package-lock.json
+
+# Generated runtime artifacts (created by setup.sh & video builds)
+00-setup/SETUP-OK
+ENV-REPORT.md
+00-setup/engine/public/*
+!00-setup/engine/public/.keep
+01-assets/maps/
+99-exports/*
+!99-exports/.keep
+
+# Per-video builds (keep calibration sample & template ledger)
+02-videos/*
+!02-videos/_example-ww2/
+!02-videos/_ledger.md
+00-setup/engine/src/videos/*
+!00-setup/engine/src/videos/.keep
+
+# OS / Python cache
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
