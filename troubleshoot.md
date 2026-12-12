@@ -39,6 +39,17 @@ Read this before debugging — most traps are environment-specific and repeat. E
 - **Cause:** pocketsphinx installs are platform-sensitive (wheels vs source build).
 - **Fix:** By design: `setup.sh` warns (`aligner fallback (silence-map)`) and continues; `trim.py` + the ffmpeg silence map still produce usable chapter timing. Install pocketsphinx only where word-level alignment is needed.
 
+### 2.4 `edge-tts` fails with `SSL: CERTIFICATE_VERIFY_FAILED` behind a proxy
+- **Problem:** `edge-tts` raises `aiohttp.client_exceptions.ClientConnectorCertificateError: Cannot connect to host speech.platform.bing.com:443 ssl:True [SSLCertVerificationError: ... unable to get local issuer certificate]`.
+- **Cause:** `edge_tts.network.SSL_CTX` initializes `ssl.create_default_context(cafile=certifi.where())` and ignores `SSL_CERT_FILE`.
+- **Fix:** Load `os.environ["SSL_CERT_FILE"]` into `edge_tts.network.SSL_CTX` before calling `Communicate`:
+  ```python
+  import os, edge_tts.network, edge_tts.communicate
+  if os.environ.get("SSL_CERT_FILE"):
+      edge_tts.network.SSL_CTX.load_verify_locations(cafile=os.environ["SSL_CERT_FILE"])
+      edge_tts.communicate.SSL_CTX = edge_tts.network.SSL_CTX
+  ```
+
 ## 3. Build & typecheck
 
 ### 3.1 The WW2 example does not build in place — by design, but undocumented
@@ -55,9 +66,12 @@ Read this before debugging — most traps are environment-specific and repeat. E
 
 ### 4.1 Windows: still/render fails with `spawn EFTYPE` launching the headless browser (2026-12-12)
 - **Problem:** `npx remotion still SelfTest selftest.jpg --frame=90` throws:
-  `Error: spawn EFTYPE at ChildProcess.spawn … at makeBrowserRunner (…/@remotion/renderer/dist/browser/BrowserRunner.js:64)` (errno -4028). No output file is written. A related first-run symptom: `node_modules/.remotion/chrome-headless-shell/` contains only the unextracted `chrome-headless-shell-win64.zip` (bytes `50 4B 03 04` = `PK`), so Remotion tries to spawn the archive.
-- **Cause:** Isolated on the test host (Windows 11, Node 26, x64): after clearing the cache the shell re-downloads and extracts correctly to `…/win64/chrome-headless-shell-win64/chrome-headless-shell.exe`; PE headers verify as a proper x64 binary (MZ, machine `0x8664`, PE32+ magic `0x020B`), yet the OS loader still rejects it — direct launch prints `The specified executable is not a valid application for this OS platform`, including from a short path with no Mark-of-the-Web stream. The config's `/opt/pw-browsers` probe is not the cause (path absent → no override). Most consistent explanation: host execution policy blocks the unsigned downloaded binary in user-writable directories (unverified hypothesis — no policy tooling available in-session to confirm).
-- **Fix/workaround:** Use a supported host for rendering — Linux/macOS/cloud container per `setup.sh` (the `/opt/pw-browsers` auto-detect path), or the **Render smoke** GitHub workflow (`workflow_dispatch`, ubuntu-latest) which renders the `SelfTest` still and uploads it as an artifact. If you see the unextracted-zip variant, delete `00-setup/engine/node_modules/.remotion` and retry once (fresh download+extract). Typecheck (`npm run check`), textures/SFX generation, and all Python tools work on Windows regardless — only headless launch is affected.
+  `Error: spawn EFTYPE at ChildProcess.spawn … at makeBrowserRunner (…/@remotion/renderer/dist/browser/BrowserRunner.js:64)` (errno -4028). No output file is written.
+- **Cause:** Remotion's first-run zip extractor on Windows left `00-setup/engine/node_modules/.remotion/chrome-headless-shell/win64/chrome-headless-shell-win64/` partially extracted (`ABOUT` and a truncated `chrome-headless-shell.exe` without the required `.dll` / `.pak` / `icudtl.dat` sibling files), even though `chrome-headless-shell-win64.zip` downloaded intact. (If a host policy blocks execution in user-writable folders even after clean extraction, use Linux/macOS or the `Render smoke` CI workflow.)
+- **Fix:** Extract `chrome-headless-shell-win64.zip` cleanly with 7-Zip and re-run `remotion still` (verified end-to-end on Windows 11 with a full 126.86 s 1080p render):
+  ```powershell
+  7z x -y -o"00-setup\engine\node_modules\.remotion\chrome-headless-shell\win64" "00-setup\engine\node_modules\.remotion\chrome-headless-shell\chrome-headless-shell-win64.zip"
+  ```
 
 ### 4.2 PowerShell masks native exit codes and has no `&&`
 - **Problem:** `npx remotion …; Write-Output $LASTEXITCODE` printed `0` for a failed still once (npm shim socialized the failure), and Bash one-liners die with `The token '&&' is not a valid statement separator`.
@@ -77,9 +91,14 @@ Read this before debugging — most traps are environment-specific and repeat. E
 - **Fix:** Pipeline contract: voice + SFX mixed once (`mix.py` → single `mix.wav`), target −16…−18 LUFS integrated, true peak < −1 dBTP; normalize with `loudnorm=I=-17:TP=-1.5:LRA=11` when outside range. `render_long.sh` renders muted and muxes the one mix at the end precisely to avoid join artefacts.
 
 ### 5.2 Basemap host unreachable during setup
-- **Problem:** Setup step 6 warns instead of completing (`basemap host unreachable`).
-- **Cause:** Optional historical-basemap download (1700–2010 borders) needs network access to the source host.
-- **Fix:** By design non-fatal: maps are drawn schematically or from viewer-supplied map images. Re-run `fetch_basemap.sh <year> 01-assets/maps` later when reachable; `make_map.py` output (`MapBase` JSON) is unchanged.
+- **Problem:** Setup step 6 warns instead of completing (`basemap host unreachable`), or Windows Git Bash `curl` prints `schannel: SEC_E_UNTRUSTED_ROOT`.
+- **Cause:** Optional historical-basemap download (1700–2010 borders) needs network access to the source host, and Git Bash's Schannel `curl` ignores `SSL_CERT_FILE`.
+- **Fix:** `fetch_basemap.sh` now falls back to Python `urllib.request.urlretrieve` with `cygpath -m` path conversion. If the host is genuinely offline, maps are drawn schematically or from viewer-supplied map images.
+
+### 5.3 `pocketsphinx` exits 1 with `UNKNOWN WORDS`
+- **Problem:** `align.py` fails with `UNKNOWN WORDS (add to spoken.json): ['oko', 'serpukhov', 'kosmos']`.
+- **Cause:** Proper nouns and acronyms missing from `cmudict-en-us.dict`.
+- **Fix:** Add phonetic English approximations in `02-videos/<slug>/vo/spoken.json` (e.g. `{"Oko": "oh co", "Serpukhov": "sir poo cough", "Kosmos": "cosmos"}`) and re-run `align.py`.
 
 ## 6. QA & finishing
 
@@ -89,9 +108,9 @@ Read this before debugging — most traps are environment-specific and repeat. E
 - **Fix:** Check loudness objectively (`mix.py` targets + `ffprobe`/loudness pass), ship the trimmed voiceover (`99-exports/<slug>-voiceover-trimmed.mp3`) so viewers can re-balance music/SFX themselves, and accept `mm:ss` revision notes for gain fixes.
 
 ### 6.2 Visual QA is frame-based, not vibes-based
-- **Problem:** Overlaps, clipped labels, empty desk > 0.5 s, or wrong-country glows slip into a 20-minute render discovered only at delivery.
-- **Cause:** Continuous-camera worlds fail locally (one bad keyframe), not globally.
-- **Fix:** QA stills at 8–15 key moments (`--scale=0.5`), then contact sheets every 2 s (`contact_sheets.py`) inspected sheet-by-sheet; verify `ffprobe` duration ≈ voice + 1.0 s before delivery. Re-render only affected chunks (`render_long.sh` keeps finished chunks).
+- **Problem:** Overlaps, clipped labels, empty desk > 0.5 s during transitions, leftover labels on revisited prints, or wrong-country glows slip into a render.
+- **Cause:** Continuous-camera worlds fail locally (bad `t0` drop timing, `TypeLabel` colliding with top-center `Pin`, `Stamp` over dark photo edges, or tight zooms clipping edge labels).
+- **Fix:** Drop incoming cards right as the camera arrives, place top `TypeLabel`s above card pins (`top: -40` / `-76`), keep stamps on cream paper regions, hide earlier beat labels when revisiting a print, and inspect both `--scale=0.5` QA stills and 2 s contact sheets (`contact_sheets.py --fps 0.5`). Re-render only affected chunks (`render_long.sh` keeps finished chunks).
 
 ## 7. Publishing & repo
 
@@ -107,6 +126,16 @@ Read this before debugging — most traps are environment-specific and repeat. E
 ### 7.3 Engine `package.json` placeholder metadata; `private: true` is deliberate
 - **Problem:** Engine manifest had no description/license/repository (`"private": true`, bare author).
 - **Fix:** Added real description, MIT license, and repository URL. `private: true` stays: this is a Remotion application, not an npm-published library — `private` prevents accidental `npm publish` and matches the pinned-app model. Root has no `package.json` by design (the engine is the only npm project; CI Lint therefore runs in `00-setup/engine`).
+
+### 7.4 Multi-account `gh` and Windows `git push` Schannel errors
+- **Problem:** `gh repo create` targets the wrong user when multiple accounts are signed in, or `git push` fails with `schannel: SEC_E_UNTRUSTED_ROOT (0x80090325)` behind a proxy.
+- **Cause:** Wrong active account in `gh auth status`, and Git's `schannel` TLS backend ignoring `GIT_SSL_CAINFO`.
+- **Fix:** Switch accounts and use Git's `openssl` backend (which honors `GIT_SSL_CAINFO`):
+  ```console
+  gh auth status
+  gh auth switch -u phuchungbhutia
+  git -c http.sslBackend=openssl push -u origin main
+  ```
 
 ---
 *Last updated 2026-12-12 alongside the fresh-clone hardening pass (LF shell scripts, requirements.txt, committed lockfile, LICENSE, comprehensive README, CI lint + render smoke). Add an entry whenever a problem costs more than 15 minutes to diagnose.*

@@ -111,7 +111,7 @@ documentary-videos-studio/
 ├── 02-videos/
 │   ├── _example-ww2/               # calibration sample: World.tsx, timeline.json, words.json
 │   └── _ledger.md                  # anti-template ledger (grammar/camera/topic history)
-├── 99-exports/                     # final MP4s + trimmed voiceover + credits (git-ignored)
+├── 99-exports/                     # final MP4s, trimmed voiceover, credits, publish metadata (git-ignored)
 ├── .gitattributes                  # *.sh pinned to LF (CRLF breaks bash)
 ├── .gitignore
 ├── CLAUDE.md                       # agent operating rules for this pack
@@ -119,7 +119,7 @@ documentary-videos-studio/
 ├── MASTER-PROMPT.md                # production contract (read first, every chat)
 ├── README.md                       # this file
 ├── START-HERE.md                   # viewer's 2-minute intake guide
-├── requirements.txt                # numpy, Pillow, pocketsphinx
+├── requirements.txt                # numpy, Pillow, pocketsphinx, edge-tts
 └── troubleshoot.md                 # problems & fixes log (read before debugging)
 ```
 
@@ -166,7 +166,7 @@ Producing one documentary video, in execution order (full contract: [`MASTER-PRO
 6. **Build:** create `00-setup/engine/src/videos/<slug>/` (`Chapter*.tsx`, `Video.tsx`, `timeline.json` from `words.json`), register the composition in `src/Root.tsx`, then `cd 00-setup/engine && npx tsc -p .` must pass.
 7. **Mix:** `python3 00-setup/tools/mix.py …` → `-16…-18 LUFS`, true peak < −1 dBTP (re-normalize with `loudnorm=I=-17:TP=-1.5:LRA=11` if outside).
 8. **QA + render:** stills at 8–15 key moments, fix overlaps/clips; final `bash ../tools/render_long.sh <Comp> ../../99-exports/<slug>.mp4 public/<slug>/mix.wav 60` (chunked/resumable), contact sheets every 2 s, `ffprobe` duration ≈ voice + 1.0 s.
-9. **Deliver:** `99-exports/<slug>.mp4`, `<slug>-voiceover-trimmed.mp3`, `<slug>-credits.txt`; update the video's `STATUS.md` and `02-videos/_ledger.md`.
+9. **Deliver:** `99-exports/<slug>.mp4`, `<slug>-voiceover-trimmed.mp3`, `<slug>-credits.txt`, and `<slug>-publish.md` (titles, short description, full YouTube description with `mm:ss` chapters/credits/sources, tags, hashtags); update the video's `STATUS.md` and `02-videos/_ledger.md`.
 
 No environment variables are required. `remotion.config.ts` auto-detects a pre-installed headless Chromium under `/opt/pw-browsers` in cloud containers; otherwise Remotion downloads its own on first render.
 
@@ -231,11 +231,11 @@ Live charts: [commit activity](https://github.com/phuchungbhutia/documentary-vid
 
 ## Agent Skills
 
-Five Claude skills ship in `.claude/skills/` (already vendored with the pack — no install step; keep the folder at the pack root so `CLAUDE.md` references resolve):
+Five Claude skills ship in [`.claude/skills/`](.claude/skills/README.md) (already vendored with the pack — no install step; keep the folder at the pack root so `CLAUDE.md` references resolve):
 
 | Skill | Role in this repo |
 |---|---|
-| `dossier-pipeline` | Automatic end-to-end build, steps 0–8 (acquire → align → plan → build → mix → QA → render) |
+| `dossier-pipeline` | Automatic end-to-end build, steps 0–8 (acquire → align → plan → build → mix → QA → render → publish metadata) |
 | `dossier-script` | Upfront intake, research, script writing, asset planning |
 | `dossier-voice-sync` | Trim/alignment workflow and `timeline.json` event generation |
 | `dossier-style` | Locked look, motion, camera, and sound rules (tokens, timings, bans) |
